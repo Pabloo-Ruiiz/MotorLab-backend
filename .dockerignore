@@ -1,0 +1,13 @@
+target/
+.git/
+.github/
+.vscode/
+.idea/
+.env
+docs/*.docx
+docs/*.pdf
+docs/*.png
+# El frontend tiene su propia imagen
+src/main/resources/static/
+# Configuración local con secretos
+src/main/resources/application-local.properties

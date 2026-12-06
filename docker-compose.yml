@@ -1,0 +1,52 @@
+# Prueba local de las tres imágenes antes de subirlas a Google Cloud.
+#   docker compose up --build
+#   Frontend: http://localhost:8081   ·   Backend: http://localhost:8090/actuator/health
+#   (el backend usa 8090 en tu ordenador para no chocar con otros proyectos en 8080)
+# Valores de prueba fijos: NO se leen del .env (ese archivo es para arrancar con ./mvnw
+# y usa $(openssl ...), que docker compose no ejecuta).
+services:
+  db:
+    build:
+      context: .
+      dockerfile: docker/postgres/Dockerfile
+    image: motorlab-db
+    environment:
+      POSTGRES_PASSWORD: motorlab_local
+      DEMO_PASSWORD: Demo1234!
+    volumes:
+      - motorlab-pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U motorlab_usr -d motorlabdb"]
+      interval: 5s
+      retries: 10
+
+  backend:
+    build: .
+    image: motorlab-backend
+    depends_on:
+      db:
+        condition: service_healthy
+    environment:
+      DB_URL: jdbc:postgresql://db:5432/motorlabdb
+      DB_USER: motorlab_usr
+      DB_PASS: motorlab_local
+      JWT_SECRET: secreto-solo-para-pruebas-locales-con-docker-compose
+      FRONTEND_URL: http://localhost:8081
+      CORS_ORIGINS: http://localhost:8081
+      MAIL_ENLACE_EN_LOG: "true"
+    ports:
+      - "8090:8080"
+
+  frontend:
+    build: ../MotorLab-frontend
+    image: motorlab-frontend
+    depends_on:
+      - backend
+    environment:
+      BACKEND_URL: http://backend:8080
+      DNS_RESOLVER: 127.0.0.11
+    ports:
+      - "8081:8080"
+
+volumes:
+  motorlab-pgdata:
