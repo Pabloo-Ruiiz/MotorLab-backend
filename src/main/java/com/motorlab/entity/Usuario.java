@@ -50,6 +50,12 @@ public class Usuario {
     @Column(name = "token_verificacion_expira")
     private LocalDateTime tokenVerificacionExpira;
 
+    @Column(name = "token_recuperacion_hash", length = 64)
+    private String tokenRecuperacionHash;
+
+    @Column(name = "token_recuperacion_expira")
+    private LocalDateTime tokenRecuperacionExpira;
+
     @Column(name = "consentimiento_en", insertable = false, updatable = false)
     private LocalDateTime consentimientoEn;
 
@@ -137,6 +143,22 @@ public class Usuario {
 
     public void setTokenVerificacionExpira(LocalDateTime tokenVerificacionExpira) {
         this.tokenVerificacionExpira = tokenVerificacionExpira;
+    }
+
+    public String getTokenRecuperacionHash() {
+        return tokenRecuperacionHash;
+    }
+
+    public void setTokenRecuperacionHash(String tokenRecuperacionHash) {
+        this.tokenRecuperacionHash = tokenRecuperacionHash;
+    }
+
+    public LocalDateTime getTokenRecuperacionExpira() {
+        return tokenRecuperacionExpira;
+    }
+
+    public void setTokenRecuperacionExpira(LocalDateTime tokenRecuperacionExpira) {
+        this.tokenRecuperacionExpira = tokenRecuperacionExpira;
     }
 
     public LocalDateTime getConsentimientoEn() {

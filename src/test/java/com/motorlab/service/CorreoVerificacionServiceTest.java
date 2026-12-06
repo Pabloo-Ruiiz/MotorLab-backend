@@ -56,6 +56,34 @@ class CorreoVerificacionServiceTest {
     }
 
     @Test
+    void elEnlaceDeRecuperacionApuntaALaPantallaDeNuevaContrasena() {
+        assertThat(servicio.enlaceRecuperacionDe("abc-123_x"))
+                .isEqualTo("http://localhost:4200/restablecer-password?token=abc-123_x");
+    }
+
+    @Test
+    void laPlantillaDeRecuperacionIncluyeElEnlaceYEscapaElNombre() {
+        String html = servicio.htmlRecuperacion("<b>Laura</b>", "http://localhost:4200/restablecer-password?token=abc");
+
+        assertThat(html)
+                .contains("Cambia tu contraseña")
+                .contains("href=\"http://localhost:4200/restablecer-password?token=abc\"")
+                .contains("30 minutos")
+                .contains("&lt;b&gt;Laura&lt;/b&gt;")
+                .doesNotContain("<b>Laura</b>", "{{");
+    }
+
+    @Test
+    void siFallaElEnvioDeRecuperacionElEnlaceSaleEnElLogCuandoEstaActivado(CapturedOutput salida) {
+        servicioConCorreoCaido(true).enviarRecuperacion(
+                new CorreoRecuperacionSolicitado("laura@cliente.example", "Laura", "xyz"));
+
+        assertThat(salida)
+                .contains("No se ha podido enviar el correo de recuperación de contraseña")
+                .contains("http://localhost:4200/restablecer-password?token=xyz");
+    }
+
+    @Test
     void siFallaElEnvioElEnlaceSaleEnElLogCuandoEstaActivado(CapturedOutput salida) {
         servicioConCorreoCaido(true).enviar(solicitud());
 

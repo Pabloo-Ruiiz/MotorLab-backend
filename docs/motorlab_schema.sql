@@ -46,10 +46,13 @@ CREATE TABLE usuarios (
   email_verificado   BOOLEAN      NOT NULL DEFAULT TRUE,
   token_verificacion_hash   VARCHAR(64),                    -- SHA-256, nunca el token
   token_verificacion_expira TIMESTAMP,
+  token_recuperacion_hash   VARCHAR(64),                    -- SHA-256 del enlace de nueva contraseña
+  token_recuperacion_expira TIMESTAMP,
   consentimiento_en  TIMESTAMP    NOT NULL DEFAULT CURRENT_TIMESTAMP,  -- RGPD
   creado_en          TIMESTAMP    NOT NULL DEFAULT CURRENT_TIMESTAMP,
   CONSTRAINT uq_usuarios_email UNIQUE (email),
   CONSTRAINT uq_usuarios_token_verificacion UNIQUE (token_verificacion_hash),
+  CONSTRAINT uq_usuarios_token_recuperacion UNIQUE (token_recuperacion_hash),
   CONSTRAINT ck_usuarios_rol   CHECK (rol IN ('cliente', 'mecanico', 'admin'))
 );
 
