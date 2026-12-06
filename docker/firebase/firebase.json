@@ -1,0 +1,16 @@
+{
+  "hosting": {
+    "site": "motorlab-taller",
+    "public": "public",
+    "ignore": ["firebase.json", "**/.*"],
+    "rewrites": [
+      {
+        "source": "**",
+        "run": {
+          "serviceId": "motorlab-frontend",
+          "region": "us-central1"
+        }
+      }
+    ]
+  }
+}

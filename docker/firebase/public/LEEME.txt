@@ -1,0 +1,2 @@
+Carpeta vacía a propósito: Firebase Hosting no sirve ningún archivo propio.
+Todas las visitas se reenvían al frontend de Cloud Run (ver firebase.json).

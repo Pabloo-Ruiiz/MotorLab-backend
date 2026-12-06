@@ -2,6 +2,7 @@ package com.motorlab.config;
 
 import java.util.List;
 
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.http.HttpMethod;
@@ -34,12 +35,15 @@ public class SecurityConfig {
     private final LimiteIntentosLoginFilter filtroLimiteIntentosLogin;
     private final RestAuthenticationEntryPoint puntoEntrada;
     private final RestAccessDeniedHandler manejadorAccesoDenegado;
+    private final List<String> origenesCors;
 
     public SecurityConfig(
             JwtAuthenticationFilter filtroJwt,
             LimiteIntentosLoginFilter filtroLimiteIntentosLogin,
             RestAuthenticationEntryPoint puntoEntrada,
-            RestAccessDeniedHandler manejadorAccesoDenegado) {
+            RestAccessDeniedHandler manejadorAccesoDenegado,
+            @Value("${app.cors.origenes:http://localhost:4200}") List<String> origenesCors) {
+        this.origenesCors = origenesCors;
         this.filtroJwt = filtroJwt;
         this.filtroLimiteIntentosLogin = filtroLimiteIntentosLogin;
         this.puntoEntrada = puntoEntrada;
@@ -96,7 +100,7 @@ public class SecurityConfig {
     @Bean
     public CorsConfigurationSource configuracionCors() {
         CorsConfiguration configuracion = new CorsConfiguration();
-        configuracion.setAllowedOrigins(List.of("http://localhost:4200"));
+        configuracion.setAllowedOrigins(origenesCors);
         configuracion.setAllowedMethods(List.of("GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"));
         configuracion.setAllowedHeaders(List.of("Authorization", "Content-Type"));
 
