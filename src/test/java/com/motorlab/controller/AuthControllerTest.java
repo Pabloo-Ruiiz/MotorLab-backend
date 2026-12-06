@@ -1,5 +1,6 @@
 package com.motorlab.controller;
 
+import static org.assertj.core.api.Assertions.assertThat;
 import static org.hamcrest.Matchers.hasSize;
 import static org.hamcrest.Matchers.not;
 import static org.hamcrest.Matchers.emptyOrNullString;
@@ -8,6 +9,11 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
+import java.nio.charset.StandardCharsets;
+import java.security.MessageDigest;
+import java.time.LocalDateTime;
+import java.util.HexFormat;
+import java.util.Map;
 import java.util.UUID;
 
 import org.junit.jupiter.api.Test;
@@ -15,6 +21,7 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.MediaType;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.MvcResult;
+import org.springframework.test.web.servlet.request.RequestPostProcessor;
 import org.springframework.test.context.TestPropertySource;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 
@@ -168,6 +175,87 @@ class AuthControllerTest extends IntegracionBase {
                         .header("Authorization", "Bearer " + token))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.email").value(solicitud.email()));
+    }
+
+    @Test
+    void recuperarPasswordRespondeIgualExistaONoLaCuenta() throws Exception {
+        mockMvc.perform(post("/api/v1/auth/recuperar-password")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsBytes(Map.of("email", emailUnico()))))
+                .andExpect(status().isNoContent());
+
+        RegistroRequest solicitud = registro();
+        registrar(solicitud);
+        mockMvc.perform(post("/api/v1/auth/recuperar-password")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsBytes(Map.of("email", solicitud.email()))))
+                .andExpect(status().isNoContent());
+
+        Usuario usuario = usuarioRepository.findByEmail(solicitud.email()).orElseThrow();
+        assertThat(usuario.getTokenRecuperacionHash()).hasSize(64);
+    }
+
+    @Test
+    void restablecerPasswordPermiteEntrarConLaNuevaYSoloUnaVez() throws Exception {
+        RegistroRequest solicitud = registro();
+        registrar(solicitud);
+        Usuario usuario = usuarioRepository.findByEmail(solicitud.email()).orElseThrow();
+        usuario.setTokenRecuperacionHash(sha256("token-de-prueba"));
+        usuario.setTokenRecuperacionExpira(LocalDateTime.now().plusMinutes(30));
+        usuarioRepository.saveAndFlush(usuario);
+        byte[] cuerpo = objectMapper.writeValueAsBytes(
+                Map.of("token", "token-de-prueba", "password", "ClaveNueva456"));
+
+        mockMvc.perform(post("/api/v1/auth/restablecer-password")
+                        .with(desdeIp("203.0.113.25"))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(cuerpo))
+                .andExpect(status().isNoContent());
+
+        mockMvc.perform(post("/api/v1/auth/login")
+                        .with(desdeIp("203.0.113.25"))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsBytes(
+                                new LoginRequest(solicitud.email(), "ClaveNueva456"))))
+                .andExpect(status().isOk());
+        mockMvc.perform(post("/api/v1/auth/login")
+                        .with(desdeIp("203.0.113.25"))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsBytes(
+                                new LoginRequest(solicitud.email(), solicitud.password()))))
+                .andExpect(status().isUnauthorized());
+
+        // El enlace ya se ha usado
+        mockMvc.perform(post("/api/v1/auth/restablecer-password")
+                        .with(desdeIp("203.0.113.25"))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(cuerpo))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.error.codigo").value("TOKEN_INVALIDO"));
+    }
+
+    @Test
+    void restablecerPasswordConContrasenaCortaDevuelve400() throws Exception {
+        mockMvc.perform(post("/api/v1/auth/restablecer-password")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsBytes(
+                                Map.of("token", "lo-que-sea", "password", "corta"))))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.error.codigo").value("VALIDACION"))
+                .andExpect(jsonPath("$.error.detalles[0].campo").value("password"));
+    }
+
+    // Cada prueba que hace login usa su propia IP para no sumar intentos al límite de las demás
+    private static RequestPostProcessor desdeIp(String ip) {
+        return peticion -> {
+            peticion.setRemoteAddr(ip);
+            return peticion;
+        };
+    }
+
+    private static String sha256(String texto) throws Exception {
+        return HexFormat.of().formatHex(
+                MessageDigest.getInstance("SHA-256").digest(texto.getBytes(StandardCharsets.UTF_8)));
     }
 
     private RegistroRequest registro() {

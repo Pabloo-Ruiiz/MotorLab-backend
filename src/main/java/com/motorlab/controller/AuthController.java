@@ -13,11 +13,14 @@ import org.springframework.security.access.prepost.PreAuthorize;
 
 import com.motorlab.dto.auth.LoginRequest;
 import com.motorlab.dto.auth.LoginResponse;
+import com.motorlab.dto.auth.RecuperarPasswordRequest;
 import com.motorlab.dto.auth.ReenviarVerificacionRequest;
 import com.motorlab.dto.auth.RegistroRequest;
+import com.motorlab.dto.auth.RestablecerPasswordRequest;
 import com.motorlab.dto.auth.VerificarEmailRequest;
 import com.motorlab.dto.usuario.UsuarioResponse;
 import com.motorlab.service.AuthService;
+import com.motorlab.service.RecuperacionPasswordService;
 import com.motorlab.service.VerificacionEmailService;
 
 import io.swagger.v3.oas.annotations.Operation;
@@ -34,10 +37,15 @@ public class AuthController {
 
     private final AuthService authService;
     private final VerificacionEmailService verificacionEmailService;
+    private final RecuperacionPasswordService recuperacionPasswordService;
 
-    public AuthController(AuthService authService, VerificacionEmailService verificacionEmailService) {
+    public AuthController(
+            AuthService authService,
+            VerificacionEmailService verificacionEmailService,
+            RecuperacionPasswordService recuperacionPasswordService) {
         this.authService = authService;
         this.verificacionEmailService = verificacionEmailService;
+        this.recuperacionPasswordService = recuperacionPasswordService;
     }
 
     @PostMapping("/registro")
@@ -78,6 +86,29 @@ public class AuthController {
     })
     public void reenviarVerificacion(@Valid @RequestBody ReenviarVerificacionRequest solicitud) {
         verificacionEmailService.reenviar(solicitud.email());
+    }
+
+    @PostMapping("/recuperar-password")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    @Operation(summary = "Pedir un enlace para cambiar la contraseña olvidada",
+            description = "Si la cuenta existe y está activa, envía un enlace válido 30 minutos. "
+                    + "Responde igual exista o no, para no revelar qué correos están registrados.")
+    @ApiResponses({
+            @ApiResponse(responseCode = "204", description = "Solicitud atendida, exista o no la cuenta")
+    })
+    public void recuperarPassword(@Valid @RequestBody RecuperarPasswordRequest solicitud) {
+        recuperacionPasswordService.solicitar(solicitud.email());
+    }
+
+    @PostMapping("/restablecer-password")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    @Operation(summary = "Elegir una nueva contraseña con el token del enlace")
+    @ApiResponses({
+            @ApiResponse(responseCode = "204", description = "Contraseña cambiada"),
+            @ApiResponse(responseCode = "400", description = "Token no válido o caducado, o contraseña no válida")
+    })
+    public void restablecerPassword(@Valid @RequestBody RestablecerPasswordRequest solicitud) {
+        recuperacionPasswordService.restablecer(solicitud.token(), solicitud.password());
     }
 
     @GetMapping("/yo")

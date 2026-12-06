@@ -66,6 +66,8 @@ public class SecurityConfig {
                                 "/api/v1/auth/login",
                                 "/api/v1/auth/verificar-email",
                                 "/api/v1/auth/reenviar-verificacion",
+                                "/api/v1/auth/recuperar-password",
+                                "/api/v1/auth/restablecer-password",
                                 // Lo llama Stripe: se autentica con la firma del aviso
                                 "/api/v1/pagos/stripe/webhook").permitAll()
                         .requestMatchers(
@@ -89,6 +91,8 @@ public class SecurityConfig {
                                 "/login",
                                 "/registro",
                                 "/verificar-correo",
+                                "/recuperar-password",
+                                "/restablecer-password",
                                 "/403",
                                 "/404").permitAll()
                         .anyRequest().authenticated())

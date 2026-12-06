@@ -24,12 +24,14 @@ import org.springframework.web.util.UriComponentsBuilder;
 import jakarta.mail.MessagingException;
 import jakarta.mail.internet.MimeMessage;
 
+// Correos de la cuenta: confirmación del correo al registrarse y enlace para cambiar la contraseña
 @Service
 public class CorreoVerificacionService {
 
     private static final Logger log = LoggerFactory.getLogger(CorreoVerificacionService.class);
 
     private static final String ASUNTO = "Confirma tu correo · Taller MotorLab";
+    private static final String ASUNTO_RECUPERACION = "Cambia tu contraseña · Taller MotorLab";
     private static final String NOMBRE_REMITENTE = "Taller MotorLab";
 
     private final ObjectProvider<JavaMailSender> proveedorCorreo;
@@ -59,6 +61,29 @@ public class CorreoVerificacionService {
     @TransactionalEventListener(phase = TransactionPhase.AFTER_COMMIT)
     public void enviar(CorreoVerificacionSolicitado solicitud) {
         String enlace = enlaceDe(solicitud.token());
+        enviarCorreo(new Correo(
+                "verificación",
+                ASUNTO,
+                solicitud.email(),
+                textoPlano(solicitud.nombre(), enlace),
+                html(solicitud.nombre(), enlace),
+                enlace));
+    }
+
+    @Async
+    @TransactionalEventListener(phase = TransactionPhase.AFTER_COMMIT)
+    public void enviarRecuperacion(CorreoRecuperacionSolicitado solicitud) {
+        String enlace = enlaceRecuperacionDe(solicitud.token());
+        enviarCorreo(new Correo(
+                "recuperación de contraseña",
+                ASUNTO_RECUPERACION,
+                solicitud.email(),
+                textoPlanoRecuperacion(solicitud.nombre(), enlace),
+                htmlRecuperacion(solicitud.nombre(), enlace),
+                enlace));
+    }
+
+    private void enviarCorreo(Correo datos) {
         boolean porApiGmail = gmail.configurado();
         // Con la API de Gmail, JavaMailSenderImpl solo construye el mensaje: no abre ninguna conexión SMTP
         JavaMailSender correo = porApiGmail
@@ -66,7 +91,7 @@ public class CorreoVerificacionService {
                 : hostCorreo.isBlank() ? null : proveedorCorreo.getIfAvailable();
 
         if (correo == null) {
-            log.warn("SMTP sin configurar. Enlace de verificación para {}: {}", solicitud.email(), enlace);
+            log.warn("SMTP sin configurar. Enlace de {} para {}: {}", datos.tipo(), datos.email(), datos.enlace());
             return;
         }
 
@@ -74,9 +99,9 @@ public class CorreoVerificacionService {
             MimeMessage mensaje = correo.createMimeMessage();
             MimeMessageHelper ayudante = new MimeMessageHelper(mensaje, true, StandardCharsets.UTF_8.name());
             ayudante.setFrom(remitente, NOMBRE_REMITENTE);
-            ayudante.setTo(solicitud.email());
-            ayudante.setSubject(ASUNTO);
-            ayudante.setText(textoPlano(solicitud.nombre(), enlace), html(solicitud.nombre(), enlace));
+            ayudante.setTo(datos.email());
+            ayudante.setSubject(datos.asunto());
+            ayudante.setText(datos.texto(), datos.html());
             ayudante.addInline("logo", new ClassPathResource("correo/logo.png"), "image/png");
             if (porApiGmail) {
                 gmail.enviar(mensaje);
@@ -84,10 +109,10 @@ public class CorreoVerificacionService {
                 correo.send(mensaje);
             }
         } catch (MailException | MessagingException | IOException | RestClientException excepcion) {
-            log.error("No se ha podido enviar el correo de verificación a {}", solicitud.email(), excepcion);
-            // Solo para desarrollo: el enlace da acceso a verificar la cuenta y no debe acabar en logs reales
+            log.error("No se ha podido enviar el correo de {} a {}", datos.tipo(), datos.email(), excepcion);
+            // Solo para desarrollo: el enlace da acceso a la cuenta y no debe acabar en logs reales
             if (enlaceEnLog) {
-                log.warn("Correo no enviado. Enlace de verificación para {}: {}", solicitud.email(), enlace);
+                log.warn("Correo no enviado. Enlace de {} para {}: {}", datos.tipo(), datos.email(), datos.enlace());
             }
         }
     }
@@ -100,9 +125,25 @@ public class CorreoVerificacionService {
                 .toUriString();
     }
 
+    String enlaceRecuperacionDe(String token) {
+        return UriComponentsBuilder.fromUriString(urlFrontend)
+                .path("/restablecer-password")
+                .queryParam("token", token)
+                .build()
+                .toUriString();
+    }
+
     // El nombre lo escribe el usuario: sin escapar podría inyectar HTML en el correo
     String html(String nombre, String enlace) {
-        return plantilla()
+        return rellenar("correo/verificacion.html", nombre, enlace);
+    }
+
+    String htmlRecuperacion(String nombre, String enlace) {
+        return rellenar("correo/recuperacion.html", nombre, enlace);
+    }
+
+    private String rellenar(String plantilla, String nombre, String enlace) {
+        return plantilla(plantilla)
                 .replace("{{nombre}}", HtmlUtils.htmlEscape(nombre))
                 .replace("{{enlace}}", HtmlUtils.htmlEscape(enlace));
     }
@@ -118,11 +159,27 @@ public class CorreoVerificacionService {
                 """.formatted(nombre, enlace);
     }
 
-    private String plantilla() {
+    private String textoPlanoRecuperacion(String nombre, String enlace) {
+        return """
+                Hola, %s:
+
+                Hemos recibido una solicitud para cambiar la contraseña de tu cuenta de Taller MotorLab.
+                Elige una nueva aquí:
+                %s
+
+                El enlace caduca en 30 minutos y solo se puede usar una vez.
+                Si no lo has pedido tú, ignora este mensaje: tu contraseña no cambiará.
+                """.formatted(nombre, enlace);
+    }
+
+    private String plantilla(String ruta) {
         try {
-            return new ClassPathResource("correo/verificacion.html").getContentAsString(StandardCharsets.UTF_8);
+            return new ClassPathResource(ruta).getContentAsString(StandardCharsets.UTF_8);
         } catch (IOException excepcion) {
             throw new UncheckedIOException(excepcion);
         }
+    }
+
+    private record Correo(String tipo, String asunto, String email, String texto, String html, String enlace) {
     }
 }

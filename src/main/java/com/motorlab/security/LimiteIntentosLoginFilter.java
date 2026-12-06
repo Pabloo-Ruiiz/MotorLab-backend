@@ -25,7 +25,9 @@ public class LimiteIntentosLoginFilter extends OncePerRequestFilter {
     private static final long DURACION_VENTANA_MILLIS = 60_000L;
     private static final Set<String> RUTAS_LIMITADAS = Set.of(
             "/api/v1/auth/login",
-            "/api/v1/auth/reenviar-verificacion");
+            "/api/v1/auth/reenviar-verificacion",
+            "/api/v1/auth/recuperar-password",
+            "/api/v1/auth/restablecer-password");
 
     private final ConcurrentHashMap<String, VentanaIntentos> intentosPorIp = new ConcurrentHashMap<>();
     private final ObjectMapper objectMapper;

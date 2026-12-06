@@ -18,6 +18,8 @@ public interface UsuarioRepository extends JpaRepository<Usuario, Integer> {
 
     Optional<Usuario> findByTokenVerificacionHash(String tokenVerificacionHash);
 
+    Optional<Usuario> findByTokenRecuperacionHash(String tokenRecuperacionHash);
+
     boolean existsByEmail(String email);
 
     Page<Usuario> findByRol(Rol rol, Pageable pageable);
